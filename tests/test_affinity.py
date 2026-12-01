@@ -30,7 +30,7 @@ def test_low_affinity_is_flagged_and_counted_for_management(monkeypatch, tmp_pat
     good = client.post('/recommend', json={'interesses': 'programação e tecnologia', 'limite': 5}).json()
     assert good['afinidade']['baixa'] is False and good['afinidade']['melhor_similaridade_texto'] == 1.0
     bad = client.post('/recommend', json={'interesses': 'quero trabalhar em hospital', 'limite': 5}).json()
-    assert bad['afinidade'] == {'baixa': True, 'limiar': main.LOW_AFFINITY_THRESHOLD, 'melhor_similaridade_texto': 0.0}
+    assert bad['afinidade'] == {'baixa': True, 'nivel': 1, 'limiar': main.LOW_AFFINITY_THRESHOLD, 'melhor_similaridade_texto': 0.0}
     assert bad['total_retornado'] == 5  # as opções mais próximas continuam sendo mostradas
 
     monkeypatch.setenv('GESTAO_PASSWORD', 'senha-forte-de-teste')

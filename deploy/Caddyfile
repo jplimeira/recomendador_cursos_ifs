@@ -1,0 +1,15 @@
+# HTTPS automático: o Caddy obtém e renova o certificado do domínio.
+{$DOMINIO} {
+	encode gzip
+	request_body {
+		max_size 1MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		-Server
+	}
+	reverse_proxy recomendador-cursos:8000
+}

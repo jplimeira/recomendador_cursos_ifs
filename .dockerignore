@@ -5,3 +5,8 @@ venv/
 .git/
 .env
 .pytest_cache/
+.env.*
+backups/
+runtime/
+*.key
+*.pem

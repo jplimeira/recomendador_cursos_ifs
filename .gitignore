@@ -28,3 +28,9 @@ runtime/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Cópias de segurança (dados pessoais), chaves de acesso ao servidor e QR code gerado
+backups/
+*.key
+*.pem
+qrcode-guia-ifs.*

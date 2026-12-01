@@ -37,10 +37,10 @@ Recomendação semântica por oferta (curso + campus + nível), não por palavra
 
 - Catálogo: 46 ofertas em `data/cursos_ifs.json`, 9 campi (Aracaju, Estância, Glória, Itabaiana, Lagarto, Propriá, Socorro, São Cristóvão, Tobias Barreto), níveis Técnico Subsequente e Graduação.
 - Stack existente: FastAPI (`app/main.py`), página única `app/index.html` (HTML/CSS/JS sem framework), logo em `app/static/`, SQLite, NumPy.
-- Entrada de interesses limitada a 2.000 caracteres; limite de 1 a 46 resultados; até duas inferências simultâneas (HTTP 503 com `Retry-After` quando ocupado); `/health` retorna 503 até o modelo carregar.
+- Entrada de interesses limitada a 2.000 caracteres; limite de 1 a 46 resultados; até duas inferências simultâneas (as demais esperam até 20 s na fila e só então recebem HTTP 503); `/health` retorna 503 até o modelo carregar.
 - **O score é similaridade, não probabilidade nem percentual de compatibilidade.** Nenhuma interface pode apresentá-lo como “% de match”.
 - O ranking de cursos na gestão indica frequência de aparição nas recomendações, não demanda comprovada.
-- Pendências declaradas antes de publicação na internet: HTTPS obrigatório, política de privacidade institucional completa (LGPD), recuperação de senha, verificação de email, auditoria e controle de acesso granular na gestão.
+- Pendências declaradas antes de um uso além de testes acadêmicos: revisão institucional do aviso de privacidade (LGPD), recuperação de senha, verificação de email, auditoria e controle de acesso granular na gestão.
 
 ## Brand Commitments
 
