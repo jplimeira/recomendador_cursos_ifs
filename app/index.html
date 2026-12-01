@@ -24,6 +24,8 @@ h1, h2, h3 { line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; }
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 .num { font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#results { scroll-margin-top: 110px; }
 
 /* Barra superior e abas */
 .topbar { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -135,8 +137,16 @@ textarea { min-height: 140px; resize: vertical; line-height: 1.55; }
 .result h3 { margin: 0; font-size: 17px; }
 .result .meta { color: var(--muted); font-size: 13px; margin: 4px 0 10px; }
 .result .desc { margin: 0 0 10px; max-width: 75ch; }
-.score { flex: none; font-size: 12px; color: var(--muted); text-align: right; }
-.score b { display: block; font-size: 16px; color: var(--green-strong); }
+.place { font-size: 12px; font-weight: 700; color: var(--green-strong); background: var(--green-tint); border-radius: 999px; padding: 3px 10px; display: inline-block; margin-bottom: 8px; }
+.levels { display: grid; gap: 8px; margin: 0 0 12px; padding: 12px 14px; background: var(--green-tint-2); border-radius: 8px; }
+.level { display: grid; grid-template-columns: 180px 132px 1fr; gap: 4px 12px; align-items: center; font-size: 14px; }
+.level-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.level-bar i { height: 10px; border-radius: 3px; background: #d5dfd9; }
+.level-bar i.on { background: var(--green); }
+.legend { margin: 0 0 14px; font-size: 14px; }
+.legend .level { grid-template-columns: 132px 1fr; margin-top: 8px; }
+.order-note { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+.fit-msg { margin: 0 0 10px; font-size: 16px; font-weight: 650; }
 details { margin-top: 8px; }
 summary { cursor: pointer; color: var(--green); font-weight: 650; font-size: 14px; width: fit-content; }
 .dim { display: grid; grid-template-columns: 190px 1fr 56px; gap: 10px; align-items: center; font-size: 13px; margin: 8px 0; }
@@ -271,6 +281,8 @@ footer { max-width: 1240px; margin: auto; padding: 18px 20px 32px; color: var(--
   .hero { padding: 32px 22px 26px; border-radius: 14px; }
   .steps-row { grid-template-columns: 1fr; }
   .dim { grid-template-columns: 1fr 1fr 48px; }
+  .levels .level { grid-template-columns: 120px 1fr; }
+  .levels .level > :first-child { grid-column: 1 / -1; font-weight: 600; }
   .filters-row { grid-template-columns: 1fr; }
   .likert label { font-size: 11px; }
 }
@@ -334,14 +346,14 @@ footer { max-width: 1240px; margin: auto; padding: 18px 20px 32px; color: var(--
         <div class="field"><label for="studentPassword">Senha</label><input type="password" id="studentPassword" autocomplete="current-password" required><span class="hint" data-only="cadastro" hidden>Mínimo de 12 caracteres.</span></div>
         <div data-only="cadastro" hidden class="grid" style="gap:10px">
           <p class="muted small" style="margin:0">Suas consultas e recomendações ficam associadas à sua conta e podem ser vistas pela gestão autorizada. Não inclua dados sensíveis na descrição. Você pode excluir sua conta e seu histórico a qualquer momento.</p>
-          <label class="check"><input type="checkbox" id="privacyConsent"> Li e concordo com o tratamento dos meus dados para recomendação e análise institucional.</label>
+          <label class="check"><input type="checkbox" id="privacyConsent"> Li o <a href="#/privacidade" target="_blank" rel="noopener">aviso de privacidade</a> e concordo com o tratamento dos meus dados para recomendação e análise institucional.</label>
         </div>
         <p class="msg" id="studentMsg" role="status"></p>
         <button class="btn primary" type="submit" id="studentSubmit">Entrar</button>
       </form>
 
       <form class="panel grid" id="managerForm" hidden novalidate>
-        <div><h2>Acesso da gestão</h2><p class="muted small" style="margin:0">Use o usuário e a senha definidos para a gestão no arquivo <code>.env</code>.</p></div>
+        <div><h2>Acesso da gestão</h2><p class="muted small" style="margin:0">Use o usuário e a senha da gestão do sistema.</p></div>
         <div class="field"><label for="managerUser">Usuário</label><input type="text" id="managerUser" autocomplete="username" required></div>
         <div class="field"><label for="managerPassword">Senha</label><input type="password" id="managerPassword" autocomplete="current-password" required></div>
         <p class="msg" id="managerMsg" role="status"></p>
@@ -369,7 +381,7 @@ footer { max-width: 1240px; margin: auto; padding: 18px 20px 32px; color: var(--
           <select id="limite"><option>5</option><option selected>10</option><option>20</option><option value="46">Todas</option></select></div>
         <p class="msg" id="recMsg" role="status"></p>
         <button class="btn primary" type="submit" id="recSubmit">Buscar cursos</button>
-        <p class="muted small" style="margin:0">A pontuação serve só para ordenar as ofertas. Não é porcentagem de compatibilidade.</p>
+        <p class="muted small" style="margin:0">Dica: conte o que você gosta de fazer e onde gostaria de trabalhar. Não precisa se apresentar.</p>
       </form>
       <div id="results" aria-live="polite">
         <div class="empty"><b>Suas sugestões aparecem aqui</b>Descreva seus interesses e clique em “Buscar cursos”.</div>
@@ -465,10 +477,31 @@ footer { max-width: 1240px; margin: auto; padding: 18px 20px 32px; color: var(--
       </div>
       <div class="panel stack">
         <h2>Privacidade</h2>
-        <p class="muted small" style="margin:0">Guardamos seu nome, email, a senha cifrada, a data do aceite e o texto de cada consulta com os cursos sugeridos. Não guardamos IP nem dados do dispositivo.</p>
+        <p class="muted small" style="margin:0">Guardamos seu nome, email, a senha cifrada, a data do aceite, as respostas do inventário, suas sugestões e o texto de cada consulta com os cursos sugeridos. Não guardamos no banco IP nem dados do dispositivo. <a href="#/privacidade">Ver aviso completo</a>.</p>
         <p class="msg" id="accountMsg" role="status"></p>
         <button class="btn danger" type="button" id="deleteAccount">Excluir conta e histórico</button>
       </div>
+    </div>
+  </section>
+
+  <!-- Privacidade -->
+  <section data-view="privacidade" hidden>
+    <div class="view-head"><div><h1>Aviso de privacidade</h1><p>O que guardamos, para quê e como apagar.</p></div></div>
+    <div class="panel stack">
+      <h2>Quem é responsável</h2>
+      <p>Este é um projeto acadêmico em fase de testes, desenvolvido por Antônio Oliveira de Santana e Jayro Pereira Limeira, com orientação de Fabrício Feitosa Carvalho. Não é um canal oficial do IFS. <span id="privacyContact"></span></p>
+      <h2>O que guardamos</h2>
+      <p>Nome, email, senha protegida por hash, data do aceite, suas respostas e perfil do inventário de interesses, o texto e o resultado de cada consulta e as sugestões de curso que você enviar. Não guardamos no banco seu IP nem dados do seu aparelho: o IP é usado na memória, para limitar tentativas de login, e pode aparecer em registros técnicos de erro do servidor, que são substituídos automaticamente conforme se enchem.</p>
+      <h2>Para que usamos</h2>
+      <p>Para recomendar cursos, mostrar seu histórico e avaliar o projeto, incluindo a demanda por cursos. O tratamento se baseia no seu consentimento, dado ao criar a conta. Não vendemos seus dados nem os usamos para publicidade.</p>
+      <h2>Quem pode ver</h2>
+      <p>Você e a gestão autorizada do projeto, que vê nome, email, consultas e sugestões. O sistema fica hospedado <span id="privacyHost">em um computador ou servidor usado pela equipe</span>. Usamos apenas cookies de login, necessários para manter você conectado, e o rascunho do inventário fica salvo no seu navegador.</p>
+      <h2>Por quanto tempo</h2>
+      <p>Até você excluir a conta ou até o fim dos testes, quando a equipe apagará o banco. As cópias de segurança são apagadas depois de 7 dias, então dados excluídos podem permanecer nelas por até esse prazo.</p>
+      <h2>Seus direitos</h2>
+      <p>Você pode ver seu histórico, apagar o perfil e as sugestões e excluir a conta com todos os dados em <b>Minha conta</b>, retirando o consentimento. Para outros pedidos previstos na LGPD, fale com a equipe. Se você tem menos de 18 anos, use o sistema com o conhecimento do seu responsável. Não escreva dados sensíveis, como informações de saúde.</p>
+      <h2>Sobre a recomendação</h2>
+      <p>A ordem dos cursos é calculada automaticamente e serve só de apoio à reflexão. Ela não decide nada sobre sua matrícula ou seleção.</p>
     </div>
   </section>
 
@@ -538,7 +571,7 @@ footer { max-width: 1240px; margin: auto; padding: 18px 20px 32px; color: var(--
   </section>
 </main>
 
-<footer>Protótipo acadêmico sobre o catálogo do Instituto Federal de Sergipe. Não é um canal oficial do IFS. As sugestões apoiam a reflexão e não substituem orientação educacional.</footer>
+<footer>Protótipo acadêmico sobre o catálogo do Instituto Federal de Sergipe. Não é um canal oficial do IFS. As sugestões apoiam a reflexão e não substituem orientação educacional. <a href="#/privacidade">Aviso de privacidade</a></footer>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -573,6 +606,7 @@ async function api(path, { method = 'GET', body } = {}) {
 const ROUTES = {
   'inicio':           { view: 'inicio',     title: 'Início' },
   'entrar':           { view: 'entrar',     title: 'Entrar' },
+  'privacidade':      { view: 'privacidade', title: 'Aviso de privacidade' },
   'recomendar':       { view: 'recomendar', title: 'Encontrar cursos', needs: 'aluno' },
   'perfil':           { view: 'perfil',     title: 'Perfil de interesses', needs: 'aluno' },
   'historico':        { view: 'historico',  title: 'Meu histórico', needs: 'aluno' },
@@ -727,6 +761,23 @@ document.addEventListener('click', async e => {
 const emptyResults = $('results').innerHTML;
 $('interesses').oninput = () => $('charCount').textContent = $('interesses').value.length;
 
+// O nível sempre aparece também por escrito: a barra é só apoio visual.
+const levelBar = n => `<span class="level-bar" aria-hidden="true">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span>`;
+const levelRow = (label, l) => l ? `<div class="level"><span>${label}</span>${levelBar(l.nivel)}<b>${esc(l.rotulo)}<span class="sr-only"> (nível ${l.nivel} de 5)</span></b></div>` : '';
+const LEVEL_HELP = [[5, 'Combina muito'], [4, 'Combina bem'], [3, 'Combina em parte'], [2, 'Combina pouco'], [1, 'Quase não combina']];
+const levelLegend = `<details class="legend"><summary>O que significam as barras?</summary>
+  <p class="small" style="margin:8px 0">Quanto mais barras cheias, mais o curso se aproxima do que você contou. Escrever sobre vários assuntos ao mesmo tempo pode diminuir as barras, mesmo quando o curso serve para você.</p>
+  ${LEVEL_HELP.map(([n, t]) => `<div class="level">${levelBar(n)}<span>${t}</span></div>`).join('')}</details>`;
+const orderNote = '<p class="order-note">A ordem é só um ponto de partida. Não é uma nota sua nem diz se você vai se dar bem no curso.</p>';
+function fitMessage(data) {
+  const onlyProfile = data.modo === 'riasec';
+  const n = onlyProfile ? data.resultados[0].nivel_perfil?.nivel : data.afinidade?.nivel;
+  const what = onlyProfile ? 'com o seu perfil' : 'com o que você escreveu';
+  if (n >= 4) return `Encontramos cursos que combinam ${what}.`;
+  if (n === 3) return `Estes cursos combinam em parte ${what}. Veja se algum faz sentido para você.`;
+  return `Estes são os cursos mais próximos, mas eles combinam pouco ${what}.`;
+}
+
 function renderResult(c, i) {
   const dims = Object.values(c.detalhamento || {}).map(d => {
     const w = Math.max(0, Math.min(100, d.similaridade * 100));
@@ -734,18 +785,26 @@ function renderResult(c, i) {
   }).join('');
   const userCode = state.lastProfileCode || '';
   const shared = [...(c.codigo_curso || '')].filter(t => userCode.includes(t)).map(t => TYPE_NAMES[t]);
-  const parts = [];
-  if (c.score_texto !== undefined && c.score_riasec !== undefined)
-    parts.push(`<p class="small">Semelhança com o seu texto: <b class="num">${sf.format(c.score_texto)}</b> · Congruência com o seu perfil: <b class="num">${sf.format(c.score_riasec)}</b> (0 a 1)</p>`);
-  else if (c.score_riasec !== undefined)
-    parts.push(`<p class="small">Congruência com o seu perfil: <b class="num">${sf.format(c.score_riasec)}</b> (0 a 1)</p>`);
+  const why = [], nums = [];
+  if (c.nivel_texto) {
+    why.push(`<p class="small"><b>O que você escreveu:</b> comparamos com o que o curso ensina, pede e oferece de trabalho. O que mais se aproximou foi <b>${esc((c.dimensao_mais_proxima || '').toLowerCase())}</b>.</p>`);
+    nums.push(`semelhança com o texto ${sf.format(c.score_texto)}`);
+  }
+  if (c.nivel_perfil) {
+    why.push(`<p class="small"><b>Seu perfil:</b> comparamos suas respostas no inventário com o tipo de atividade do curso. ${shared.length ? `Vocês têm em comum: <b>${shared.join(', ')}</b>.` : 'Os seus três tipos mais fortes não são os principais deste curso.'}</p>`);
+    nums.push(`congruência com o perfil ${sf.format(c.score_riasec)}`);
+  }
+  nums.push(`nota usada só para ordenar ${sf.format(c.score)}`);
   return `<article class="result">
-    <div class="result-head"><h3>${i + 1}. ${esc(c.nome)}</h3><div class="score">${c.metodo === 'texto' ? 'Similaridade' : 'Pontuação'}<b class="num">${sf.format(c.score)}</b></div></div>
+    <span class="place">${i + 1}ª opção para você</span>
+    <h3>${esc(c.nome)}</h3>
     <div class="meta">${esc(c.campus)} · ${esc(c.nivel)} · ${esc(c.duracao)} · ${esc(c.area_principal)}</div>
+    <div class="levels">${levelRow('Com o que você escreveu', c.nivel_texto)}${levelRow('Com o seu perfil', c.nivel_perfil)}</div>
     <p class="desc">${esc(c.descricao)}</p>
     ${c.codigo_curso ? `<div class="type-chips" aria-label="Perfil do curso"><span class="chips-label">Perfil do curso</span>${[...c.codigo_curso].map(t => `<span class="type-chip${userCode.includes(t) ? ' shared' : ''}" title="${userCode.includes(t) ? 'Em comum com o seu perfil' : ''}">${TYPE_NAMES[t]}</span>`).join('')}${shared.length ? `<span class="chips-note">${shared.length === 1 ? '1 tipo' : shared.length + ' tipos'} em comum com você</span>` : ''}</div>` : ''}
-    ${c.dimensao_mais_proxima ? `<p class="small" style="margin:0"><b>No texto, mais parecido com:</b> ${esc(c.dimensao_mais_proxima)}</p>` : ''}
-    <details><summary>Por que este curso apareceu</summary>${parts.join('')}${dims}</details>
+    <details><summary>Por que este curso apareceu?</summary>${why.join('')}
+      <details><summary class="small">Ver os números do cálculo</summary><p class="small muted">De 0 a 1: ${nums.join(' · ')}. Não são porcentagens.</p>${dims}</details>
+    </details>
     <details><summary>Interesses, habilidades e carreira</summary>
       <p class="small"><b>Interesses:</b> ${esc(c.interesses_relacionados)}</p>
       <p class="small"><b>Habilidades:</b> ${esc(c.habilidades_relacionadas)}</p>
@@ -756,13 +815,13 @@ function renderResult(c, i) {
 }
 
 const suggestFoot = '<div class="suggest-foot">Não encontrou o curso que queria? <a href="#/sugerir" data-suggest-from-search>Sugira um curso ao IFS</a> e ajude a planejar as próximas ofertas.</div>';
-function noFitBanner(text) {
+function noFitBanner(level) {
   const filtered = $('campus').value !== 'Todos' || $('nivel').value !== 'Todos';
   return `<div class="nofit" role="status">
     <div class="nofit-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></div>
     <div>
-      <h3>Ainda não temos um curso parecido com o que você procura</h3>
-      <p>Comparamos o que você escreveu com as ofertas do IFS${filtered ? ' nos filtros escolhidos' : ''} e nenhuma ficou realmente próxima. Pode ser que esse curso ainda não exista no IFS, e a sua ideia ajuda a gestão a planejar novas ofertas.</p>
+      <h3>${level === 2 ? 'Os cursos do IFS combinam pouco com o que você escreveu' : 'Não encontramos um curso do IFS próximo do que você escreveu'}</h3>
+      <p>Comparamos o que você escreveu com as ofertas do IFS${filtered ? ' nos filtros escolhidos' : ''} e nenhuma ficou próxima. <b>Dica:</b> tente de novo escrevendo sobre <b>um interesse de cada vez</b>, sem se apresentar. Se mesmo assim não aparecer, talvez o IFS ainda não tenha esse curso, e a sua sugestão ajuda a planejar novas ofertas.</p>
       <div class="actions"><button class="btn primary" type="button" data-suggest-from-search>Sugerir esse curso ao IFS</button>
         <span class="hint-line">${filtered ? 'Ou tente “Todos” em campus e nível.' : 'Leva menos de um minuto.'}</span></div>
     </div></div>`;
@@ -789,11 +848,13 @@ $('recForm').onsubmit = async e => {
     state.lastProfileCode = data.perfil_riasec?.codigo || '';
     const how = { texto: 'da mais para a menos parecida com o que você escreveu', riasec: 'da mais para a menos alinhada ao seu perfil de interesses', hibrido: 'combinando o que você escreveu com o seu perfil de interesses' }[data.modo];
     $('results').innerHTML = data.resultados.length
-      ? (data.afinidade?.baixa ? noFitBanner(interesses) + '<p class="closest-label">Mesmo assim, estas são as opções mais próximas no catálogo atual:</p>'
-                               : `<p class="muted small" style="margin:0 0 12px">${nf.format(data.total_retornado)} oferta(s), ${how}.</p>`)
-        + data.resultados.map(renderResult).join('') + suggestFoot
+      ? (data.afinidade?.baixa ? noFitBanner(data.afinidade.nivel) + '<p class="closest-label">Mesmo assim, estas são as opções mais próximas' + (data.modo === 'hibrido' ? ', considerando também o seu perfil' : '') + ':</p>'
+                               : `<p class="fit-msg" role="status">${fitMessage(data)}</p><p class="muted small" style="margin:0 0 12px">${nf.format(data.total_retornado)} oferta(s), ${how}.</p>`)
+        + levelLegend + data.resultados.map(renderResult).join('') + orderNote + suggestFoot
       : '<div class="empty"><b>Nenhuma oferta com esses filtros</b>Tente “Todos” em campus ou nível.</div>' + suggestFoot;
     state.lastSearchText = interesses;
+    // No celular os resultados ficam abaixo do formulário: sem isso parece que a busca não fez nada.
+    if (matchMedia('(max-width: 980px)').matches) $('results').scrollIntoView({ block: 'start', behavior: 'instant' });
   } catch (err) {
     if (err.status === 401) { state.aluno = null; state.next = 'recomendar'; location.hash = '#/entrar?perfil=aluno&aviso=1'; return; }
     $('results').innerHTML = emptyResults; setMsg('recMsg', err.message);
@@ -1025,7 +1086,7 @@ $('gConsultas').addEventListener('click', e => {
     <div><small>Modo da recomendação</small>${esc({ texto: 'Só texto', riasec: 'Só perfil RIASEC', hibrido: 'Híbrido (texto + perfil)' }[c.metodo] || c.metodo)}</div>
     <div><small>Perfil RIASEC</small>${esc(c.perfil || '—')}</div>
     <div style="grid-column:1/-1"><small>Interesses declarados</small>${esc(c.interesses || '(não escreveu texto)')}</div>
-    <div style="grid-column:1/-1"><small>Cursos sugeridos (similaridade)</small><div class="chips" style="margin-top:4px">${c.resultados.map((r, i) => `<span class="chip">${i + 1}. ${esc(r.nome)} · ${esc(r.campus)} · <span class="num">${sf.format(r.score)}</span></span>`).join('')}</div></div></div></td>`;
+    <div style="grid-column:1/-1"><small>Cursos sugeridos (nota usada só para ordenar)</small><div class="chips" style="margin-top:4px">${c.resultados.map((r, i) => `<span class="chip">${i + 1}. ${esc(r.nome)} · ${esc(r.campus)} · <span class="num">${sf.format(r.score)}</span></span>`).join('')}</div></div></div></td>`;
   row.after(tr); b.setAttribute('aria-expanded', 'true'); b.textContent = 'Fechar';
 });
 $('gFilters').onsubmit = e => { e.preventDefault(); loadGestao(); };
@@ -1138,6 +1199,8 @@ async function loadMetadata() {
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
       const m = state.metadata = await api('/metadata');
+      if (m.hospedagem) $('privacyHost').textContent = m.hospedagem;
+      if (m.contato_privacidade) $('privacyContact').textContent = 'Contato: ' + m.contato_privacidade + '.';
       m.campi.forEach(v => $('sugCampus').add(new Option(v, v)));
       for (const [id, values] of [['campus', m.campi], ['nivel', m.niveis]]) {
         const el = $(id); el.replaceChildren(new Option('Todos', 'Todos')); values.forEach(v => el.add(new Option(v, v)));

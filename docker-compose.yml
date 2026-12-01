@@ -9,8 +9,8 @@ services:
     environment:
       COURSES_JSON: /app/data/cursos_ifs.json
       EMBEDDING_MODEL: paraphrase-multilingual-MiniLM-L12-v2
-      OMP_NUM_THREADS: "4"
-      MKL_NUM_THREADS: "4"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
       LOG_LEVEL: INFO
       MAX_CONCURRENT_INFERENCES: "2"
       MANAGEMENT_DB: /app/runtime/management.sqlite3

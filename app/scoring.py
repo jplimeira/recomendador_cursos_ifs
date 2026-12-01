@@ -99,6 +99,28 @@ def _minmax(values):
     return (values - lo) / (hi - lo)
 
 
+# ---------- Níveis mostrados ao estudante ----------
+# A nota do modo híbrido é relativa (serve só para ordenar), então o nível usa as medidas sem normalização.
+# Cortes provisórios: medidos com 27 descrições de áreas que o IFS oferta, 18 que não oferta e perfis simulados.
+LEVEL_LABELS = ('Quase não combina', 'Combina pouco', 'Combina em parte', 'Combina bem', 'Combina muito')
+TEXT_CUTS = (.28, .37, .43, .50)
+PROFILE_CUTS = (.30, .50, .70, .85)
+
+
+def _level(score, cuts):
+    score = round(float(score), 4)  # mesma precisão devolvida pela API
+    position = sum(score >= cut for cut in cuts)
+    return {'nivel': position + 1, 'rotulo': LEVEL_LABELS[position]}
+
+
+def text_level(score):
+    return _level(score, TEXT_CUTS)
+
+
+def profile_level(score):
+    return _level(score, PROFILE_CUTS)
+
+
 def validate_weights(weights):
     if set(weights) != set(DEFAULT_WEIGHTS):
         raise ValueError('Pesos devem conter exatamente as seis dimensões esperadas.')
@@ -191,10 +213,12 @@ def rank_courses(query_vector, courses, vectors, weights, campus=None, nivel=Non
             }
             strongest = max(breakdown, key=lambda f: breakdown[f]['similaridade'])
             item.update(dimensao_mais_proxima=FIELD_LABELS[strongest], detalhamento=breakdown,
-                        score_texto=round(float(text_totals[position]), 4))
+                        score_texto=round(float(text_totals[position]), 4),
+                        nivel_texto=text_level(text_totals[position]))
         if use_riasec:
             course_profile = riasec_courses.get(course.get('id_perfil'), {})
             item.update(score_riasec=round(float(riasec_scores[position]), 4),
+                        nivel_perfil=profile_level(riasec_scores[position]),
                         codigo_curso=holland_code(course_profile))
         results.append(item)
     return results

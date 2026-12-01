@@ -70,6 +70,10 @@ docker compose down                          # desligar (os dados ficam guardado
 docker compose down -v                       # desligar e APAGAR dados e modelo baixado
 ```
 
+## Publicar na internet
+
+O guia [docs/DEPLOY_OCI.md](docs/DEPLOY_OCI.md) ensina, do zero, a colocar o sistema online na Oracle Cloud (ARM64) com HTTPS, backup diário e QR code.
+
 ## Como usar
 
 **Estudante:** em **Entrar → Sou estudante → Criar conta**, crie a conta. Responda ao inventário em **Perfil de interesses** e use **Encontrar cursos**, com ou sem texto. Em **Sugerir curso**, indique cursos que o IFS não oferece.
@@ -115,7 +119,12 @@ scripts/
   evaluate.py           compara os modos com casos avaliados por especialistas
   gerar_riasec_cursos.py gera os perfis RIASEC a partir do catálogo
 tests/                  testes automatizados (pytest)
+deploy/
+  instalar.sh           instalação no servidor
+  atualizar.sh          atualização no servidor
+  Caddyfile             HTTPS
 docs/
+  DEPLOY_OCI.md         guia de publicação
   base_cursos_ifs_definitiva_banco_sistema.xlsx   planilha de origem do catálogo
   modelagem_banco_ifs_revisado.sql                modelagem relacional do catálogo
 PRODUCT.md              contexto do produto (público, propósito, princípios)
@@ -142,7 +151,10 @@ Na inicialização, o sistema valida o catálogo (IDs únicos e campos obrigató
 | `RIASEC_WEIGHT` | `0.5` | Peso do perfil no modo híbrido (0 = só texto, 1 = só perfil) |
 | `LOW_AFFINITY_THRESHOLD` | `0.40` | Abaixo disso, avisa que não há curso parecido |
 | `WEIGHTS_FILE` | — | Arquivo JSON com outros pesos do modo texto (soma 1). No contêiner: edite `config/weights.json`, defina `WEIGHTS_FILE: /app/config/weights.json` no `docker-compose.yml` e reconstrua |
-| `MAX_CONCURRENT_INFERENCES` | `2` | Recomendações simultâneas; acima disso responde 503 e pede nova tentativa |
+| `MAX_CONCURRENT_INFERENCES` | `2` | Recomendações simultâneas; as demais esperam a vez |
+| `INFERENCE_WAIT_SECONDS` | `20` | Espera máxima na fila antes de responder 503 |
+| `PRIVACY_CONTACT` | — | Contato exibido no aviso de privacidade (obrigatório no servidor) |
+| `FORWARDED_ALLOW_IPS` | — | Só no servidor, atrás do Caddy: faz o sistema reconhecer o HTTPS |
 
 ## Testes e avaliação
 
@@ -175,8 +187,9 @@ O script mostra Recall@5 e MRR@5 dos modos texto, perfil e híbrido (com cada pe
 
 - **Dados guardados:** nome, email, hash da senha, data do aceite de privacidade, texto e resultado das consultas, respostas do inventário e sugestões. Não são armazenados IP, dados do dispositivo, idade ou cidade (o IP é usado só na memória, por 15 minutos, para limitar tentativas de login).
 - **Controle do estudante:** pode ver o histórico, apagar o perfil e as sugestões e excluir a conta com todos os dados.
-- **Proteções:** senhas com PBKDF2-SHA256 (310 mil iterações); sessões em cookie HttpOnly e SameSite=Strict (7 dias para estudante, 8 horas para gestor); bloqueio após 8 tentativas de login em 15 minutos; exportações CSV protegidas contra fórmulas.
-- **Antes de publicar na internet:** HTTPS obrigatório; política de privacidade conforme a LGPD (finalidade, base legal, retenção e encarregado); recuperação de senha e verificação de email; auditoria de acesso da gestão; testes de carga e de segurança. Os CSVs exportados contêm nomes e emails: proteja-os.
+- **Proteções:** senhas com PBKDF2-SHA256 (310 mil iterações); sessões em cookie HttpOnly e SameSite=Strict (7 dias para estudante, 8 horas para gestor); bloqueio após 8 tentativas de login em 15 minutos (na gestão, vale também para HTTP Basic); exportações CSV protegidas contra fórmulas.
+- **Já incluído na publicação:** HTTPS automático, aviso de privacidade e backup diário.
+- **Antes de um uso além de testes acadêmicos:** revisão institucional do aviso de privacidade; recuperação de senha e verificação de email; auditoria de acesso da gestão; testes de carga e de segurança. Os CSVs exportados contêm nomes e emails: proteja-os.
 
 ## Limitações conhecidas
 

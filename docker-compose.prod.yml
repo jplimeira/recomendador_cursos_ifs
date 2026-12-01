@@ -1,0 +1,39 @@
+# Complemento para o servidor. Usado junto com o docker-compose.yml (veja COMPOSE_FILE no .env do servidor).
+services:
+  recomendador-cursos:
+    # Só o Caddy fala com o app. A porta 8000 não pode ficar aberta: o app confia nos cabeçalhos do proxy.
+    ports: !reset []
+    # Sem log de acesso: ele gravaria o IP de cada visitante.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      FORWARDED_ALLOW_IPS: "*"
+      PRIVACY_CONTACT: ${PRIVACY_CONTACT:?Defina PRIVACY_CONTACT no arquivo .env}
+      HOSPEDAGEM: "na Oracle Cloud (OCI)"
+      BACKUP_DIR: /app/backups
+    volumes:
+      - ./backups:/app/backups
+    restart: always
+    logging: &logs
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  caddy:
+    image: caddy:2
+    container_name: caddy-ifs
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO:?Defina DOMINIO no arquivo .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - recomendador-cursos
+    restart: always
+    logging: *logs
+
+volumes:
+  caddy_data:
+  caddy_config:

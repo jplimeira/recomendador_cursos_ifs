@@ -26,7 +26,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .scoring import (RIASEC_NAMES, RIASEC_TYPES, holland_code,
-                      load_weights, parse_holland_text, profile_from_answers, profile_is_flat, rank_courses)
+                      load_weights, parse_holland_text, profile_from_answers, profile_is_flat, rank_courses,
+                      TEXT_CUTS, text_level)
 
 logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO'))
 logger = logging.getLogger('recomendador-ifs')
@@ -40,12 +41,14 @@ RIASEC_COURSES_FILE = os.getenv('RIASEC_COURSES_FILE', str(ROOT / 'data' / 'rias
 # Peso do perfil RIASEC no modo híbrido (0 = só texto, 1 = só perfil). Calibrar com scripts/evaluate.py.
 RIASEC_WEIGHT = min(max(float(os.getenv('RIASEC_WEIGHT', '0.5')), 0.0), 1.0)
 # Abaixo desta similaridade de texto, nenhum curso do catálogo é considerado próximo do que o estudante descreveu.
-# Valor inicial observado com o modelo real (cursos pertinentes: 0,49 a 0,64; sem curso no catálogo, como
-# saúde e moda: 0,27 e 0,37);
+# Coincide com o início do nível "Combina em parte". Observado com o modelo real: áreas que o IFS oferta, 0,39 a 0,63;
+# áreas que não oferta, 0,17 a 0,37 (exceto gastronomia, próxima de Alimentos). Valor provisório:
 # deve ser recalibrado com os casos avaliados por especialistas.
-LOW_AFFINITY_THRESHOLD = float(os.getenv('LOW_AFFINITY_THRESHOLD', '0.40'))
+LOW_AFFINITY_THRESHOLD = float(os.getenv('LOW_AFFINITY_THRESHOLD', str(TEXT_CUTS[1])))
 MAX_CONCURRENT_INFERENCES = max(1, int(os.getenv('MAX_CONCURRENT_INFERENCES', '2')))
 inference_slots = BoundedSemaphore(MAX_CONCURRENT_INFERENCES)
+# Quem chega com as vagas ocupadas espera a vez (cada inferência leva frações de segundo) antes de receber 503.
+INFERENCE_WAIT_SECONDS = float(os.getenv('INFERENCE_WAIT_SECONDS', '20'))
 courses = []
 model = None
 course_vectors = {}
@@ -75,8 +78,14 @@ def manager_from_session(request: Request):
 def management_auth(request: Request, credentials: Optional[HTTPBasicCredentials] = Depends(security)):
     if manager_from_session(request):
         return True
-    if credentials and valid_manager_credentials(credentials.username, credentials.password):
-        return True
+    if credentials:
+        # Mesmo contador do formulário: sem isso, o Basic permitiria testar senhas sem limite.
+        key = manager_attempt_key(credentials.username, request)
+        now = login_rate_limit(key)
+        if valid_manager_credentials(credentials.username, credentials.password):
+            return True
+        with LOGIN_LOCK:
+            LOGIN_ATTEMPTS.setdefault(key, []).append(now)
     raise HTTPException(status_code=401, detail="Acesso restrito à gestão. Faça login como gestor.")
 
 def management_connection():
@@ -231,7 +240,9 @@ def metadata():
             'total_perfis': len({c.get('id_perfil') for c in courses}),
             'campi': sorted({c.get('campus') for c in courses if c.get('campus')}),
             'niveis': sorted({c.get('nivel') for c in courses if c.get('nivel')}),
-            'modelo': MODEL_NAME, 'dispositivo': 'CPU'}
+            'modelo': MODEL_NAME, 'dispositivo': 'CPU',
+            'hospedagem': os.getenv('HOSPEDAGEM', '').strip() or None,
+            'contato_privacidade': os.getenv('PRIVACY_CONTACT', '').strip() or None}
 
 @app.post('/recommend')
 def recommend(request: RecommendationRequest, student=Depends(require_student)):
@@ -245,7 +256,7 @@ def recommend(request: RecommendationRequest, student=Depends(require_student)):
         profile = None  # respostas todas iguais não diferenciam cursos
     if not query and not profile:
         raise HTTPException(status_code=422, detail='Descreva seus interesses (pelo menos 5 caracteres) ou responda ao inventário de interesses.')
-    if not inference_slots.acquire(blocking=False):
+    if not inference_slots.acquire(timeout=INFERENCE_WAIT_SECONDS):
         raise HTTPException(status_code=503, detail='Sistema ocupado. Tente novamente em instantes.', headers={'Retry-After': '2'})
     try:
         query_vector = None
@@ -259,11 +270,12 @@ def recommend(request: RecommendationRequest, student=Depends(require_student)):
                                riasec_weight=RIASEC_WEIGHT)
         # Melhor similaridade de TEXTO entre as ofertas filtradas (sem normalização), para saber
         # se algum curso realmente se parece com o que o estudante escreveu.
-        best_text = None
+        best_text, best_level = None, None
         if query_vector is not None:
             best = rank_courses(query_vector, courses, course_vectors, FIELD_WEIGHTS,
                                 request.campus, request.nivel, 1)
-            best_text = best[0]['score'] if best else None
+            if best:
+                best_text, best_level = best[0]['score'], best[0]['nivel_texto']['nivel']
     except Exception:
         logger.exception('Erro durante a recomendação')
         raise HTTPException(status_code=500, detail='Não foi possível calcular as recomendações.')
@@ -282,7 +294,7 @@ def recommend(request: RecommendationRequest, student=Depends(require_student)):
             'modo': mode, 'metodo': descriptions[mode],
             'peso_riasec': RIASEC_WEIGHT if mode == 'hibrido' else None,
             'perfil_riasec': {'codigo': profile['codigo'], 'pontuacoes': profile['pontuacoes']} if profile else None,
-            'afinidade': {'baixa': low_affinity, 'limiar': LOW_AFFINITY_THRESHOLD,
+            'afinidade': {'baixa': low_affinity, 'nivel': best_level, 'limiar': LOW_AFFINITY_THRESHOLD,
                           'melhor_similaridade_texto': round(best_text, 4) if best_text is not None else None},
             'observacao': 'O score serve só para ordenar os resultados; não representa probabilidade nem percentual de compatibilidade.',
             'pesos': FIELD_WEIGHTS, 'total_retornado': len(results), 'resultados': results}
@@ -373,6 +385,9 @@ def student_delete(request: Request, response: FastAPIResponse, student=Depends(
     response.delete_cookie('ifs_session', path='/')
     return {'ok': True}
 
+def manager_attempt_key(username, request):
+    return ('gestao:' + username.strip().lower(), request.client.host if request.client else '')
+
 def login_rate_limit(key):
     now = time.time()
     with LOGIN_LOCK:
@@ -389,7 +404,7 @@ class ManagerLoginRequest(BaseModel):
 @app.post('/api/gestao/login')
 def manager_login(payload: ManagerLoginRequest, request: Request, response: FastAPIResponse):
     check_origin(request)
-    key = ('gestao:' + payload.username.strip().lower(), request.client.host if request.client else '')
+    key = manager_attempt_key(payload.username, request)
     now = login_rate_limit(key)
     if not valid_manager_credentials(payload.username.strip(), payload.password):
         with LOGIN_LOCK:
