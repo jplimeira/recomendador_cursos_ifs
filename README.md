@@ -102,7 +102,14 @@ Pesos do modo texto: interesses 0,35 · habilidades 0,20 · objetivos 0,20 · á
 
 **Agrupamento por campus:** ofertas do mesmo curso (mesmo `id_perfil` e nível) em campi diferentes viram um único resultado, com os campi em `campi` e cada oferta em `ofertas`; o limite de resultados passa a contar cursos distintos. O filtro de campus continua valendo. Para receber uma oferta por linha, envie `"agrupar_campi": false` em `/recommend`.
 
-**O score não é porcentagem de compatibilidade nem probabilidade.** Ele serve só para ordenar os resultados.
+**O que o estudante vê:** cada resultado mostra até duas barras de 5 níveis, uma para o texto e outra para o perfil: "Quase não combina", "Combina pouco", "Combina em parte", "Combina bem" e "Combina muito". Os cortes são provisórios, medidos com 27 descrições de áreas que o IFS oferta, 18 que não oferta e perfis simulados:
+
+| Barra | Combina pouco | Combina em parte | Combina bem | Combina muito |
+|---|---|---|---|---|
+| Texto (similaridade) | a partir de 0,28 | 0,37 | 0,43 | 0,50 |
+| Perfil (congruência) | a partir de 0,30 | 0,50 | 0,70 | 0,85 |
+
+**O score não é porcentagem de compatibilidade nem probabilidade.** Ele serve só para ordenar os resultados: o estudante vê os níveis, e os números aparecem só na seção de detalhes e no painel da gestão.
 
 ## Estrutura do projeto
 
@@ -120,6 +127,8 @@ config/weights.json     modelo para alterar os pesos do modo texto
 scripts/
   evaluate.py           compara os modos com casos avaliados por especialistas
   gerar_riasec_cursos.py gera os perfis RIASEC a partir do catálogo
+  backup.py             cópia de segurança do banco (usada pelo backup diário)
+  gerar_qrcode.py       gera o QR code do endereço publicado
 tests/                  testes automatizados (pytest)
 deploy/
   instalar.sh           instalação no servidor
