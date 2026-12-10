@@ -9,7 +9,7 @@ Sistema web que recomenda ofertas de cursos do Instituto Federal de Sergipe (IFS
 **Para o estudante**
 - Conta própria (nome, email e senha), com histórico e exclusão de todos os dados.
 - **Perfil de interesses:** inventário de 30 atividades com gráfico de radar e código de Holland (ex.: IRC).
-- **Encontrar cursos:** texto livre, perfil de interesses ou os dois combinados; filtros por campus e nível; explicação de cada resultado.
+- **Encontrar cursos:** texto livre, perfil de interesses ou os dois combinados; filtros por campus e nível; explicação de cada resultado. O mesmo curso oferecido em vários campi aparece uma vez só, com a lista de campi.
 - **Aviso quando nenhum curso combina**, com atalho para sugerir o curso ao IFS.
 - **Sugerir curso:** indica um curso que o IFS deveria oferecer e por quê.
 
@@ -98,9 +98,11 @@ Pesos do modo texto: interesses 0,35 · habilidades 0,20 · objetivos 0,20 · á
 
 **Perfis dos cursos:** `data/riasec_cursos.json`, gerados a partir do campo `dimensoes_vocacionais` do catálogo (1ª letra 1,0; 2ª 0,7; 3ª 0,5; "com componente" 0,4). Podem ser revisados manualmente; troque o campo `fonte` do curso revisado.
 
-**Nenhum curso parecido:** se a melhor similaridade de texto ficar abaixo de `LOW_AFFINITY_THRESHOLD` (0,40), a interface avisa e convida a sugerir o curso. Valor observado com o modelo real: cursos pertinentes de 0,43 a 0,64; pedidos fora do catálogo (saúde, moda) de 0,27 a 0,37.
+**Nenhum curso parecido:** se a melhor similaridade de texto ficar abaixo de `LOW_AFFINITY_THRESHOLD` (0,37, o início do nível "Combina em parte"), a interface avisa e convida a sugerir o curso. Valor observado com o modelo real: áreas que o IFS oferta de 0,39 a 0,63; áreas que não oferta de 0,17 a 0,37. Valor provisório, a recalibrar com casos avaliados por especialistas.
 
-**O score não é porcentagem de compatibilidade nem probabilidade.** Ele serve só para ordenar as ofertas.
+**Agrupamento por campus:** ofertas do mesmo curso (mesmo `id_perfil` e nível) em campi diferentes viram um único resultado, com os campi em `campi` e cada oferta em `ofertas`; o limite de resultados passa a contar cursos distintos. O filtro de campus continua valendo. Para receber uma oferta por linha, envie `"agrupar_campi": false` em `/recommend`.
+
+**O score não é porcentagem de compatibilidade nem probabilidade.** Ele serve só para ordenar os resultados.
 
 ## Estrutura do projeto
 
@@ -149,7 +151,7 @@ Na inicialização, o sistema valida o catálogo (IDs únicos e campos obrigató
 |---|---|---|
 | `GESTAO_USER` / `GESTAO_PASSWORD` | `gestao` / obrigatória | Credenciais da gestão (arquivo `.env`) |
 | `RIASEC_WEIGHT` | `0.5` | Peso do perfil no modo híbrido (0 = só texto, 1 = só perfil) |
-| `LOW_AFFINITY_THRESHOLD` | `0.40` | Abaixo disso, avisa que não há curso parecido |
+| `LOW_AFFINITY_THRESHOLD` | `0.37` | Abaixo disso, avisa que não há curso parecido |
 | `WEIGHTS_FILE` | — | Arquivo JSON com outros pesos do modo texto (soma 1). No contêiner: edite `config/weights.json`, defina `WEIGHTS_FILE: /app/config/weights.json` no `docker-compose.yml` e reconstrua |
 | `MAX_CONCURRENT_INFERENCES` | `2` | Recomendações simultâneas; as demais esperam a vez |
 | `INFERENCE_WAIT_SECONDS` | `20` | Espera máxima na fila antes de responder 503 |

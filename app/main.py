@@ -173,6 +173,7 @@ class RecommendationRequest(BaseModel):
     campus: Optional[str] = None
     nivel: Optional[str] = None
     limite: int = Field(default=10, ge=1, le=46)
+    agrupar_campi: bool = True
 
 def load_courses():
     with open(DATA_FILE, encoding='utf-8') as handle:
@@ -267,7 +268,7 @@ def recommend(request: RecommendationRequest, student=Depends(require_student)):
                                request.campus, request.nivel, request.limite,
                                riasec_user=profile['pontuacoes'] if profile else None,
                                riasec_courses=riasec_course_profiles() if profile else None,
-                               riasec_weight=RIASEC_WEIGHT)
+                               riasec_weight=RIASEC_WEIGHT, agrupar=request.agrupar_campi)
         # Melhor similaridade de TEXTO entre as ofertas filtradas (sem normalização), para saber
         # se algum curso realmente se parece com o que o estudante escreveu.
         best_text, best_level = None, None

@@ -798,7 +798,8 @@ function renderResult(c, i) {
   return `<article class="result">
     <span class="place">${i + 1}ª opção para você</span>
     <h3>${esc(c.nome)}</h3>
-    <div class="meta">${esc(c.campus)} · ${esc(c.nivel)} · ${esc(c.duracao)} · ${esc(c.area_principal)}</div>
+    <div class="meta">${c.campi ? '' : esc(c.campus) + ' · '}${esc(c.nivel)} · ${esc(c.duracao)} · ${esc(c.area_principal)}</div>
+    ${c.campi ? `<div class="type-chips" aria-label="Campi com este curso"><span class="chips-label">${c.campi.length === 1 ? 'Campus' : 'Disponível em ' + c.campi.length + ' campi'}</span>${c.campi.map(n => `<span class="type-chip">${esc(n)}</span>`).join('')}</div>` : ''}
     <div class="levels">${levelRow('Com o que você escreveu', c.nivel_texto)}${levelRow('Com o seu perfil', c.nivel_perfil)}</div>
     <p class="desc">${esc(c.descricao)}</p>
     ${c.codigo_curso ? `<div class="type-chips" aria-label="Perfil do curso"><span class="chips-label">Perfil do curso</span>${[...c.codigo_curso].map(t => `<span class="type-chip${userCode.includes(t) ? ' shared' : ''}" title="${userCode.includes(t) ? 'Em comum com o seu perfil' : ''}">${TYPE_NAMES[t]}</span>`).join('')}${shared.length ? `<span class="chips-note">${shared.length === 1 ? '1 tipo' : shared.length + ' tipos'} em comum com você</span>` : ''}</div>` : ''}
@@ -846,12 +847,16 @@ $('recForm').onsubmit = async e => {
   try {
     const data = await api('/recommend', { method: 'POST', body: { interesses: interesses || null, usar_riasec: usarPerfil, campus: $('campus').value, nivel: $('nivel').value, limite: Number($('limite').value) } });
     state.lastProfileCode = data.perfil_riasec?.codigo || '';
-    const how = { texto: 'da mais para a menos parecida com o que você escreveu', riasec: 'da mais para a menos alinhada ao seu perfil de interesses', hibrido: 'combinando o que você escreveu com o seu perfil de interesses' }[data.modo];
+    // Com o agrupamento por campus, cada resultado é um curso (que pode estar em vários campi).
+    const grouped = data.resultados.some(r => Array.isArray(r.campi));
+    const how = (grouped
+      ? { texto: 'do mais para o menos parecido com o que você escreveu', riasec: 'do mais para o menos alinhado ao seu perfil de interesses', hibrido: 'combinando o que você escreveu com o seu perfil de interesses' }
+      : { texto: 'da mais para a menos parecida com o que você escreveu', riasec: 'da mais para a menos alinhada ao seu perfil de interesses', hibrido: 'combinando o que você escreveu com o seu perfil de interesses' })[data.modo];
     $('results').innerHTML = data.resultados.length
       ? (data.afinidade?.baixa ? noFitBanner(data.afinidade.nivel) + '<p class="closest-label">Mesmo assim, estas são as opções mais próximas' + (data.modo === 'hibrido' ? ', considerando também o seu perfil' : '') + ':</p>'
-                               : `<p class="fit-msg" role="status">${fitMessage(data)}</p><p class="muted small" style="margin:0 0 12px">${nf.format(data.total_retornado)} oferta(s), ${how}.</p>`)
+                               : `<p class="fit-msg" role="status">${fitMessage(data)}</p><p class="muted small" style="margin:0 0 12px">${nf.format(data.total_retornado)} ${grouped ? 'curso(s)' : 'oferta(s)'}, ${how}.</p>`)
         + levelLegend + data.resultados.map(renderResult).join('') + orderNote + suggestFoot
-      : '<div class="empty"><b>Nenhuma oferta com esses filtros</b>Tente “Todos” em campus ou nível.</div>' + suggestFoot;
+      : '<div class="empty"><b>Nenhum curso com esses filtros</b>Tente “Todos” em campus ou nível.</div>' + suggestFoot;
     state.lastSearchText = interesses;
     // No celular os resultados ficam abaixo do formulário: sem isso parece que a busca não fez nada.
     if (matchMedia('(max-width: 980px)').matches) $('results').scrollIntoView({ block: 'start', behavior: 'instant' });
