@@ -141,13 +141,15 @@ def load_weights(path=None):
         return validate_weights(json.load(handle))
 
 def rank_courses(query_vector, courses, vectors, weights, campus=None, nivel=None, limite=10,
-                 riasec_user=None, riasec_courses=None, riasec_weight=0.5):
+                 riasec_user=None, riasec_courses=None, riasec_weight=0.5, agrupar=False):
     """Ordena ofertas por texto, por perfil RIASEC ou pelos dois (híbrido).
 
     - Só texto (query_vector, sem riasec_user): score = similaridade de cosseno ponderada (comportamento original).
     - Só RIASEC (query_vector None): score = congruência 0..1 entre o perfil do estudante e o do curso.
     - Híbrido: cada componente é normalizado (mín-máx) entre as ofertas filtradas e combinado
       por riasec_weight. Assim nenhuma das escalas domina a outra.
+    - agrupar=True: ofertas do mesmo curso (mesmo id_perfil e nível) em campi diferentes viram um
+      único resultado, com a lista de campi em 'campi'. O limite passa a contar cursos distintos.
     """
     if not courses:
         return []
@@ -189,9 +191,25 @@ def rank_courses(query_vector, courses, vectors, weights, campus=None, nivel=Non
         totals, method = text_totals, 'texto'
 
     # Ordenação estável preserva a ordem original em empates.
-    order = np.argsort(-totals, kind='stable')[:limite]
+    order = np.argsort(-totals, kind='stable')
+    groups = {}
+    if agrupar:
+        kept = []
+        for position in order:
+            course = courses[selected[int(position)]]
+            key = (course.get('id_perfil') or course.get('id_oferta'), course.get('nivel'))
+            offer = {'id_oferta': course.get('id_oferta'), 'campus': course.get('campus'),
+                     'duracao': course.get('duracao')}
+            if key in groups:
+                groups[key].append(offer)
+            else:
+                groups[key] = [offer]
+                kept.append((position, key))
+        order = kept[:limite]
+    else:
+        order = [(position, None) for position in order[:limite]]
     results = []
-    for position in order:
+    for position, key in order:
         course = courses[selected[int(position)]]
         item = {
             **{field: course.get(field) for field in (
@@ -202,6 +220,11 @@ def rank_courses(query_vector, courses, vectors, weights, campus=None, nivel=Non
             'score': round(float(totals[position]), 4),
             'metodo': method,
         }
+        if agrupar:
+            offers = sorted(groups[key], key=lambda o: (o['campus'] or '', o['id_oferta'] or ''))
+            item['ofertas'] = offers
+            item['campi'] = [o['campus'] for o in offers]
+            item['campus'] = ', '.join(item['campi'])
         if use_text:
             breakdown = {
                 field: {
